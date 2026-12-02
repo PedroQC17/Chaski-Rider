@@ -18,9 +18,8 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:name=".ChaskiRiderApp"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -44,12 +43,12 @@
         </activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" /></provider>
 
-        <service android:name=".data.orders.OrderSearchService"
+        <service android:name=".platform.OrderSearchService"
             android:exported="false" android:foregroundServiceType="location" />
-        <service android:name=".data.orders.OrderTrackingService"
+        <service android:name=".platform.OrderTrackingService"
             android:exported="false" android:foregroundServiceType="location" />
         <service
-            android:name=".data.notifications.ChaskiFirebaseMessagingService"
+            android:name=".platform.ChaskiFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

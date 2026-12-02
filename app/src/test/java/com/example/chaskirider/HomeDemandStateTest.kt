@@ -1,7 +1,7 @@
 package com.example.chaskirider
 
-import com.example.chaskirider.domain.orders.DemandZone
-import com.example.chaskirider.ui.screens.home.HomeUiState
+import com.example.chaskirider.feature.orders.domain.DemandZone
+import com.example.chaskirider.dashboard.viewmodel.HomeUiState
 import org.junit.Assert.*
 import org.junit.Test
 

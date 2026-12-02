@@ -1,26 +1,58 @@
 package com.example.chaskirider.di
+import com.example.chaskirider.feature.notifications.data.remote.RiderTopicSubscription
 
 import kotlinx.coroutines.flow.flowOn
+import com.example.chaskirider.core.network.DeviceConnectivity
+import com.example.chaskirider.feature.chat.data.ChatRepositoryImpl
+import com.example.chaskirider.feature.chat.data.local.RoomChatMessageStore
+import com.example.chaskirider.feature.chat.domain.ChatDraftStore
+import com.example.chaskirider.feature.chat.domain.OrderChatRepository
+import com.example.chaskirider.feature.documents.data.DocumentPreviewRepositoryImpl
+import com.example.chaskirider.feature.orders.data.local.RoomCustomerContactStore
+import com.example.chaskirider.feature.orders.data.OrderSyncRepositoryImpl
+import com.example.chaskirider.feature.orders.domain.CustomerContactStore
+import com.example.chaskirider.feature.orders.domain.OrderSyncRepository
+import com.example.chaskirider.feature.support.data.FirebaseAssistantRepository
+import com.example.chaskirider.feature.support.data.SupportRepositoryImpl
+import com.example.chaskirider.feature.support.data.local.StoredSupportDraftStore
+import com.example.chaskirider.feature.support.domain.AssistantRepository
+import com.example.chaskirider.feature.support.domain.SupportDraftStore
+import com.example.chaskirider.feature.support.domain.SupportRepository
+import com.example.chaskirider.feature.rider.data.local.StoredRiderOnboardingDraftRepository
+import com.example.chaskirider.database.openChaskiDatabase
 import android.content.Context
-import com.example.chaskirider.data.location.DeviceLocationRepository
-import com.example.chaskirider.data.text.AndroidTextProvider
-import com.example.chaskirider.domain.text.TextProvider
-import com.example.chaskirider.data.notifications.NotificationsInitializer
-import com.example.chaskirider.data.documents.RiderDocumentDataSource
-import com.example.chaskirider.data.earnings.LocalEarningsRepository
-import com.example.chaskirider.data.orders.DemoOrderCatalog
-import com.example.chaskirider.data.orders.DeliveryPinRemote
-import com.example.chaskirider.data.orders.LocalDemoOfferRepository
-import com.example.chaskirider.data.orders.OrderSyncWorker
-import com.example.chaskirider.data.orders.RealOfferRepository
-import com.example.chaskirider.data.orders.RoomDemoOrderStore
-import com.example.chaskirider.data.orders.openOrderDatabase
-import com.example.chaskirider.data.remote.RiderProfileRemoteDataSource
-import com.example.chaskirider.data.repository.*
-import com.example.chaskirider.data.session.RiderSessionStore
-import com.example.chaskirider.domain.earnings.EarningsRepository
-import com.example.chaskirider.domain.orders.OfferRepository
-import com.example.chaskirider.domain.repository.*
+import com.example.chaskirider.core.platform.location.DeviceLocationRepository
+import com.example.chaskirider.core.text.AndroidTextProvider
+import com.example.chaskirider.core.text.TextProvider
+import com.example.chaskirider.feature.notifications.data.remote.NotificationsInitializer
+import com.example.chaskirider.feature.documents.data.local.RiderDocumentDataSource
+import com.example.chaskirider.feature.documents.data.remote.DocumentRemote
+import com.example.chaskirider.feature.earnings.data.EarningsRepositoryImpl
+import com.example.chaskirider.feature.orders.data.local.DemoOrderCatalog
+import com.example.chaskirider.feature.orders.data.remote.DeliveryPinRemote
+import com.example.chaskirider.feature.orders.data.OrderRepositoryImpl
+import com.example.chaskirider.platform.OrderSyncWorker
+import com.example.chaskirider.feature.orders.data.local.StoredOrderSessionStore
+import com.example.chaskirider.feature.rider.data.remote.RiderRemote
+import com.example.chaskirider.feature.rider.data.RiderRepositoryImpl
+import com.example.chaskirider.feature.documents.data.DocumentRepositoryImpl
+import com.example.chaskirider.feature.notifications.data.NotificationsRepositoryImpl
+import com.example.chaskirider.feature.rider.data.local.RiderSessionStore
+import com.example.chaskirider.feature.earnings.domain.EarningsRepository
+import com.example.chaskirider.feature.orders.domain.OfferRepository
+import com.example.chaskirider.core.platform.location.LocationRepository
+import com.example.chaskirider.feature.rider.domain.RiderSession
+import com.example.chaskirider.feature.bank.data.BankRepositoryImpl
+import com.example.chaskirider.feature.bank.data.remote.BankRemote
+import com.example.chaskirider.feature.bank.domain.BankRepository
+import com.example.chaskirider.feature.rider.data.VehicleRepositoryImpl
+import com.example.chaskirider.feature.rider.data.remote.VehicleRemote
+import com.example.chaskirider.feature.rider.domain.VehicleRepository
+import com.example.chaskirider.feature.rider.domain.RiderRepository
+import com.example.chaskirider.feature.rider.domain.RiderOnboardingDraftRepository
+import com.example.chaskirider.feature.documents.domain.DocumentRepository
+import com.example.chaskirider.feature.documents.domain.DocumentPreviewRepository
+import com.example.chaskirider.feature.notifications.domain.NotificationsRepository
 
 object AppContainer {
     private lateinit var applicationContext: Context
@@ -29,49 +61,59 @@ object AppContainer {
         applicationContext = context.applicationContext
         NotificationsInitializer().initialize(applicationContext)
         if (firstInitialization) com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener { auth ->
-            auth.currentUser?.uid?.let { com.example.chaskirider.data.orders.OrderSyncWorker.schedule(applicationContext, it) }
+            auth.currentUser?.uid?.let { com.example.chaskirider.platform.OrderSyncWorker.schedule(applicationContext, it) }
         }
     }
-    private val sessionStore = RiderSessionStore()
+    private val riderTopics by lazy { com.example.chaskirider.feature.notifications.data.remote.RiderTopicSubscription() }
+    private val sessionStore = RiderSessionStore { uid -> riderTopics.bind(uid) }
     val riderSession: RiderSession = sessionStore
     val orderChanges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val offerNotifier by lazy { com.example.chaskirider.data.orders.OfferNotifier(applicationContext) }
-    private val registrationDatabase by lazy {
-        androidx.room.Room.databaseBuilder(applicationContext,
-            com.example.chaskirider.data.local.RegistrationDatabase::class.java, "registration.db").build()
+    val offerNotifier by lazy { com.example.chaskirider.platform.OfferNotifier(applicationContext) }
+    private val chaskiDatabase by lazy { openChaskiDatabase(applicationContext) }
+    val registrationDraftRepository: RiderOnboardingDraftRepository by lazy {
+        com.example.chaskirider.feature.rider.data.local.StoredRiderOnboardingDraftRepository(applicationContext)
     }
-    val registrationDraftRepository: RegistrationDraftRepository by lazy {
-        com.example.chaskirider.data.local.RoomRegistrationDraftRepository(registrationDatabase.drafts())
+    private val riderStore by lazy {
+        com.example.chaskirider.feature.rider.data.local.RiderStore(chaskiDatabase.riders())
     }
-    
-    // Repositorio real de ofertas (Nube / Firebase)
-    val realOfferRepository: OfferRepository by lazy {
-        RealOfferRepository()
+    private val bankAccountStore by lazy {
+        com.example.chaskirider.feature.bank.data.local.BankAccountStore(chaskiDatabase.banks())
+    }
+    private val documentStore by lazy {
+        com.example.chaskirider.feature.documents.data.local.DocumentStore(chaskiDatabase.documents())
+    }
+    private val supportStore by lazy {
+        com.example.chaskirider.feature.support.data.local.SupportStore(chaskiDatabase.support())
+    }
+    private val earningsStore by lazy {
+        com.example.chaskirider.feature.earnings.data.local.EarningsStore(chaskiDatabase.earnings())
     }
 
-    private val orderDatabase by lazy { openOrderDatabase(applicationContext) }
     val customerAbsenceService by lazy {
-        com.example.chaskirider.data.support.FirebaseCustomerAbsence(orderDatabase.orders()) {
+        com.example.chaskirider.feature.orders.data.remote.FirebaseCustomerAbsence(chaskiDatabase.orders()) {
             OrderSyncWorker.schedule(applicationContext, it)
         }
     }
-    private val connectivity by lazy { com.example.chaskirider.data.orders.DeviceConnectivity(applicationContext) }
-    val orderSyncRepository: com.example.chaskirider.domain.orders.OrderSyncRepository by lazy {
-        com.example.chaskirider.data.orders.RoomOrderSyncRepository(applicationContext, orderDatabase.orders(), connectivity)
+    private val connectivity by lazy { com.example.chaskirider.core.network.DeviceConnectivity(applicationContext) }
+    val orderSyncRepository: com.example.chaskirider.feature.orders.domain.OrderSyncRepository by lazy {
+        com.example.chaskirider.feature.orders.data.OrderSyncRepositoryImpl(applicationContext, chaskiDatabase.orders(), connectivity)
     }
     val localEarningsRepository by lazy {
-        LocalEarningsRepository(orderDatabase.orders())
+        EarningsRepositoryImpl(
+            com.example.chaskirider.feature.orders.data.local.RoomEarningsOrderSource(chaskiDatabase.orders()),
+            store = earningsStore
+        )
     }
     val earningsRepository: EarningsRepository by lazy {
         object : EarningsRepository {
-            override fun observe(uid: String): kotlinx.coroutines.flow.Flow<com.example.chaskirider.domain.earnings.EarningsSnapshot> {
+            override fun observe(uid: String): kotlinx.coroutines.flow.Flow<com.example.chaskirider.feature.earnings.domain.EarningsSnapshot> {
                 val demo = java.io.File(applicationContext.filesDir, "hu15-demo-$uid.json")
                 if (com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED || !com.example.chaskirider.BuildConfig.DEBUG || !demo.isFile) return localEarningsRepository.observe(uid)
                 return kotlinx.coroutines.flow.flow {
                     val snapshot = demo.bufferedReader().use {
-                        com.google.gson.Gson().fromJson(it, com.example.chaskirider.domain.earnings.EarningsSnapshot::class.java)
+                        com.google.gson.Gson().fromJson(it, com.example.chaskirider.feature.earnings.domain.EarningsSnapshot::class.java)
                     }
-                    emit(snapshot.copy(settlements = com.example.chaskirider.domain.earnings.EarningsCalendar.weekly(snapshot.records, emptyList()),
+                    emit(snapshot.copy(settlements = com.example.chaskirider.feature.earnings.domain.EarningsCalendar.weekly(snapshot.records, emptyList()),
                         warning = "Demostración · Actividad simulada"))
                 }.flowOn(kotlinx.coroutines.Dispatchers.IO)
             }
@@ -80,12 +122,12 @@ object AppContainer {
 
     // Repositorio de demostración (Datos simulados locales para test)
     val demoOfferRepository: OfferRepository by lazy {
-        val database = orderDatabase
-        LocalDemoOfferRepository(
-            store = RoomDemoOrderStore(database.orders()) {
+        OrderRepositoryImpl(
+            store = StoredOrderSessionStore(chaskiDatabase.orders()) {
                 OrderSyncWorker.schedule(applicationContext, it)
             },
             currentUid = { riderSession.user.value?.id },
+            isRiderAvailable = { riderSession.user.value?.isAvailable == true },
             catalog = {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     applicationContext.assets.open("demo_orders_lima.json").bufferedReader().use {
@@ -100,42 +142,54 @@ object AppContainer {
     }
 
     val offerRepository: OfferRepository by lazy {
-        com.example.chaskirider.data.orders.RealOfferRepository()
+        com.example.chaskirider.feature.orders.data.remote.RealOfferRepository()
     }
-    val supportRepository: com.example.chaskirider.domain.support.SupportRepository by lazy {
-        com.example.chaskirider.data.support.FirebaseSupportRepository()
+    val supportRepository: com.example.chaskirider.feature.support.domain.SupportRepository by lazy {
+        com.example.chaskirider.feature.support.data.SupportRepositoryImpl(store = supportStore)
     }
-    val assistantRepository: com.example.chaskirider.domain.support.AssistantRepository by lazy {
-        com.example.chaskirider.data.support.FirebaseAssistantRepository(supportRepository, customerAbsenceService::awaitSync)
+    val assistantRepository: com.example.chaskirider.feature.support.domain.AssistantRepository by lazy {
+        com.example.chaskirider.feature.support.data.FirebaseAssistantRepository(supportRepository, customerAbsenceService::awaitSync)
     }
-    val orderChatRepository: com.example.chaskirider.domain.chat.OrderChatRepository by lazy {
-        com.example.chaskirider.data.chat.FirebaseOrderChatRepository()
+    val orderChatRepository: com.example.chaskirider.feature.chat.domain.OrderChatRepository by lazy {
+        com.example.chaskirider.feature.chat.data.ChatRepositoryImpl()
     }
-    val chatDraftStore: com.example.chaskirider.domain.chat.ChatDraftStore by lazy {
-        val database = androidx.room.Room.databaseBuilder(applicationContext,
-            com.example.chaskirider.data.chat.ChatDraftDatabase::class.java, "chat_drafts.db").build()
-        com.example.chaskirider.data.chat.RoomChatDraftStore(database.drafts())
+    val chatDraftStore: com.example.chaskirider.feature.chat.domain.ChatDraftStore by lazy {
+        com.example.chaskirider.feature.chat.data.local.RoomChatMessageStore(chaskiDatabase.chatMessages())
     }
-    val supportDraftStore: com.example.chaskirider.domain.support.SupportDraftStore by lazy {
-        val database = androidx.room.Room.databaseBuilder(applicationContext,
-            com.example.chaskirider.data.support.SupportDraftDatabase::class.java, "support_drafts.db").build()
-        com.example.chaskirider.data.support.RoomSupportDraftStore(database.drafts())
+    val supportDraftStore: com.example.chaskirider.feature.support.domain.SupportDraftStore by lazy {
+        com.example.chaskirider.feature.support.data.local.StoredSupportDraftStore(applicationContext)
     }
-    val customerContactStore: com.example.chaskirider.domain.support.CustomerContactStore by lazy {
-        val database = androidx.room.Room.databaseBuilder(applicationContext,
-            com.example.chaskirider.data.support.CustomerContactDatabase::class.java, "customer_contact.db").build()
-        com.example.chaskirider.data.support.RoomCustomerContactStore(database.contacts())
+    val customerContactStore: com.example.chaskirider.feature.orders.domain.CustomerContactStore by lazy {
+        com.example.chaskirider.feature.orders.data.local.RoomCustomerContactStore(chaskiDatabase.orderContacts())
     }
     val textProvider: TextProvider by lazy { AndroidTextProvider(applicationContext) }
-    private val profiles by lazy { RiderProfileRemoteDataSource(textProvider, sessionStore, online = connectivity::isOnline) }
-    private val documents by lazy { RiderDocumentDataSource(textProvider, applicationContext, profiles) }
-    val authRepository: AuthRepository by lazy { AuthRepositoryImpl(textProvider, profiles, sessionStore) }
-    val riderProfileRepository: RiderProfileRepository by lazy { RiderProfileRepositoryImpl(textProvider, profiles) }
-    val profilePhotoRepository: ProfilePhotoRepository by lazy { com.example.chaskirider.data.profile.ProfilePhotoRepositoryImpl(applicationContext, textProvider, profiles) }
+    private val profiles by lazy { RiderRemote(textProvider, sessionStore, online = connectivity::isOnline) }
+    private val documents by lazy {
+        RiderDocumentDataSource(textProvider, applicationContext,
+            DocumentRemote(textProvider, online = connectivity::isOnline), refreshRider, documentStore)
+    }
+    val riderUserRepository: RiderRepository by lazy {
+        RiderRepositoryImpl(applicationContext, textProvider, profiles, sessionStore, notificationsRepository, riderStore)
+    }
+    private val refreshRider: suspend () -> Unit = { riderUserRepository.refresh() }
+    private val currentUid: () -> String? = {
+        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    }
+    val bankRepository: BankRepository by lazy {
+        BankRepositoryImpl(textProvider, BankRemote(textProvider), bankAccountStore, currentUid, refreshRider)
+    }
+    val vehicleRepository: VehicleRepository by lazy {
+        VehicleRepositoryImpl(textProvider, VehicleRemote(textProvider), refreshRider)
+    }
     val locationRepository: LocationRepository by lazy { DeviceLocationRepository(applicationContext) }
-    val documentPreviewRepository: DocumentPreviewRepository by lazy { com.example.chaskirider.data.documents.DocumentPreviewRepositoryImpl(applicationContext, textProvider) }
+    val evidenceAnalyzer: com.example.chaskirider.feature.orders.domain.EvidenceAnalyzer by lazy {
+        com.example.chaskirider.feature.orders.data.local.AndroidEvidenceAnalyzer(applicationContext)
+    }
+    val documentPreviewRepository: DocumentPreviewRepository by lazy { com.example.chaskirider.feature.documents.data.DocumentPreviewRepositoryImpl(applicationContext, textProvider) }
     val documentRepository: DocumentRepository by lazy { DocumentRepositoryImpl(documents) }
-    val notificationsRepository: NotificationsRepository by lazy { NotificationsRepositoryImpl() }
+    val notificationsRepository: NotificationsRepository by lazy {
+        NotificationsRepositoryImpl(chaskiDatabase.notifications())
+    }
 }
 
 

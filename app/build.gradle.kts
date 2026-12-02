@@ -13,6 +13,14 @@ val localConfig = Properties().apply {
 }
 val mapsApiKey = providers.environmentVariable("MAPS_API_KEY").orNull
     ?: localConfig.getProperty("MAPS_API_KEY", "")
+val releaseStoreFile = providers.environmentVariable("RELEASE_STORE_FILE").orNull
+    ?: localConfig.getProperty("RELEASE_STORE_FILE", "")
+val releaseStorePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+    ?: localConfig.getProperty("RELEASE_STORE_PASSWORD", "")
+val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+    ?: localConfig.getProperty("RELEASE_KEY_ALIAS", "")
+val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+    ?: localConfig.getProperty("RELEASE_KEY_PASSWORD", "")
 
 android {
     namespace = "com.example.chaskirider"
@@ -34,9 +42,22 @@ android {
 
     }
 
+    signingConfigs {
+        if (releaseStoreFile.isNotBlank() && releaseStorePassword.isNotBlank() &&
+            releaseKeyAlias.isNotBlank() && releaseKeyPassword.isNotBlank()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -54,13 +75,14 @@ android {
 }
 
 dependencies {
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.converter.gson)
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.kotlinx.coroutines.test)
-    implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.gson)
+    implementation(libs.gson)
     implementation(libs.maps.compose)
     implementation(libs.play.services.location)
     implementation(platform(libs.androidx.compose.bom))
