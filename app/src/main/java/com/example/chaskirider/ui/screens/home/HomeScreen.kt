@@ -28,7 +28,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(state: HomeUiState, onOpenMenu: () -> Unit,
     onToggleAvailability: () -> Unit, onLocate: () -> Unit, onDismissError: () -> Unit,
-    onRefreshZones: () -> Unit = {}, onSelectZone: (DemandZone) -> Unit = {},
+    onSelectZone: (DemandZone) -> Unit = {},
     onClearZone: () -> Unit = {}) {
     Box(Modifier.fillMaxSize()) {
         WorkMap(state, 200.dp, onSelectZone)
@@ -74,18 +74,6 @@ fun HomeScreen(state: HomeUiState, onOpenMenu: () -> Unit,
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-            }
-            val zonesUpdatedAt = state.zonesUpdatedAt
-            if (state.user?.isAvailable == true && zonesUpdatedAt != null && state.demandZones.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (state.isRefreshingZones) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    else Text(stringResource(R.string.home_zones_updated,
-                        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(zonesUpdatedAt))),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onRefreshZones, enabled = !state.isRefreshingZones) {
-                        Text(stringResource(R.string.home_zones_refresh))
-                    }
-                }
             }
             FilledIconButton(onClick = onLocate, enabled = !state.isLocating && state.user?.isAvailable == true, modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {

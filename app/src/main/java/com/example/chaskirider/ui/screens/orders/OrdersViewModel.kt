@@ -111,6 +111,8 @@ class OrdersViewModel(
         }
     }
 
+    suspend fun resolveCustomerAbsence(orderId: String) = repository.resolveCustomerAbsence(orderId)
+
     fun refresh() = execute(OfferAction.STATE)
     fun createOffer() = execute(OfferAction.OFFER)
     fun accept() { if (mutable.value.secondsLeft > 0) execute(OfferAction.ACCEPT) }
@@ -171,7 +173,8 @@ class OrdersViewModel(
         mutable.update{it.copy(deliveryNote = trimmed)}
     }
     fun updateDeliveryPin(value: String) { mutable.update { it.copy(deliveryPin = value.filter { c -> c in '0'..'9' }.take(4)) } }
-    fun deliver() = execute(
+    fun deliver(collection: com.example.chaskirider.domain.orders.FoodCollection? = null) = execute(
+        collection = collection,
 
         action=OfferAction.DELIVER,
         deliveryPin = mutable.value.deliveryPin,
@@ -291,6 +294,7 @@ class OrdersViewModel(
 
     private fun execute(
         action: OfferAction,
+        collection: com.example.chaskirider.domain.orders.FoodCollection? = null,
         evidenceUrl: String? = null,
         deliveryPin: String? = null,
         deliveryNote: String? = null,
@@ -322,7 +326,10 @@ class OrdersViewModel(
                 if (requestUid != uid || (action == OfferAction.OFFER && session.user.value?.isAvailable != true)) return@launch
                 if (requiresLocation && point != null) updateRiderLocation(point)
                 val started = elapsed()
-                val snapshot = repository.execute(
+                val snapshot = if (collection != null && point != null) {
+                    val orderId = mutable.value.snapshot?.batch?.stops?.singleOrNull()?.orderId ?: return@launch
+                    repository.deliverCollected(orderId, point.latitude, point.longitude, collection)
+                } else repository.execute(
                     action = action,
                     offerId = offerId,
                     lat = point?.latitude,

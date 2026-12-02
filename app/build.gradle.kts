@@ -28,6 +28,8 @@ android {
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("boolean", "MAPS_CONFIGURED", mapsApiKey.isNotBlank().toString())
 
+        buildConfigField("boolean", "FOOD_DISPATCH_ENABLED", providers.gradleProperty("foodDispatchEnabled").orNull.toBoolean().toString())
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     }

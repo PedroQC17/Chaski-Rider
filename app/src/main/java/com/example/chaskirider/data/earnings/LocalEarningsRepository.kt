@@ -15,15 +15,16 @@ class LocalEarningsRepository(
     private val gson = Gson()
     private data class Payments(val records: List<SettlementRecord> = emptyList(), val warning: String? = null)
 
-    override fun observe(uid: String): Flow<EarningsSnapshot> = combine(dao.observeRecords(uid), payments(uid), connections(uid)) { rows, feed, connection ->
+    override fun observe(uid: String): Flow<EarningsSnapshot> = combine(dao.observeRecords(uid), payments(uid), connections(uid), foodHistory(uid)) { rows, feed, connection, food ->
         var invalid = false
-        val records = rows.mapNotNull { row ->
+        val local = rows.mapNotNull { row ->
             try {
                 val order = gson.fromJson(row.content, OrderRecord::class.java)
                 if (order.riderId != uid || order.orderId != row.orderId) { invalid = true; null }
                 else EarningsPolicy.record(order)
             } catch (_: RuntimeException) { invalid = true; null }
-        }.sortedByDescending { it.completedAt }
+        }
+        val records = (food.first + local).distinctBy { it.orderId }.sortedByDescending { it.completedAt }
         val paid = feed.records.filter { payment ->
             val known = records.filter { it.orderId in payment.orderIds }
             val matches = known.all { !it.cancelled && EarningsCalendar.weekStart(it.completedAt) == payment.periodStart } &&
@@ -31,9 +32,25 @@ class LocalEarningsRepository(
             if (!matches) invalid = true
             matches
         }
-        EarningsSnapshot(records, EarningsCalendar.weekly(records, paid), feed.warning ?: if (invalid)
+        EarningsSnapshot(records, EarningsCalendar.weekly(records, paid), food.second ?: feed.warning ?: if (invalid)
             "Un pedido requiere revisión de soporte." else null, connection.sessions, connection.warning)
     }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+
+    private fun foodHistory(uid: String): Flow<Pair<List<DeliveryEarningsRecord>, String?>> = callbackFlow {
+        val listener = firestore.collection("riders/$uid/deliveryRecords")
+            .whereEqualTo("source", "CHASKI_FOOD")
+            .addSnapshotListener { page, error ->
+                val records = page?.documents.orEmpty().mapNotNull { doc ->
+                    if (doc.getString("riderId") != uid || doc.getString("status") != "DELIVERED") return@mapNotNull null
+                    DeliveryEarningsRecord(doc.id, doc.getString("merchantName").orEmpty(),
+                        doc.getLong("deliveredAt") ?: return@mapNotNull null,
+                        doc.getLong("baseFareCents")?.toInt(), doc.getLong("tipCents")?.toInt(),
+                        doc.getLong("totalCents")?.toInt(), acceptedAt = doc.getLong("acceptedAt"))
+                }
+                trySend(records to if (error != null) "No se pudo actualizar el historial de Food." else null)
+            }
+        awaitClose { listener.remove() }
+    }
 
     private data class Connections(val sessions: List<ConnectionSession> = emptyList(), val warning: String? = null)
     private fun connections(uid: String): Flow<Connections> {

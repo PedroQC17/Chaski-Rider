@@ -21,6 +21,7 @@ class OrderSearchServiceDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun searchContinuesBehindHomeAndStopsWhenRiderDisconnects() = runBlocking {
+        org.junit.Assume.assumeTrue(BuildConfig.FOOD_DISPATCH_ENABLED)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         fun shell(command: String) { instrumentation.uiAutomation.executeShellCommand(command).use {

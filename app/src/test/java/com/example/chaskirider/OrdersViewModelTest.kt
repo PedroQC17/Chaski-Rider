@@ -76,6 +76,19 @@ class OrdersViewModelTest {
         runCurrent(); locationGate!!.complete(Unit); advanceUntilIdle()
         assertTrue(calls.isEmpty())
     }
+    @Test fun manualSimulatorWaitsForButtonEvenWhenConnected() = runTest(dispatcher) {
+        val vm = OrdersViewModel(repository, session, locations = locations, automaticSearch = false,
+            elapsed = { dispatcher.scheduler.currentTime })
+        vm.setForeground(true)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertFalse(OfferAction.OFFER in calls)
+        vm.createOffer()
+        runCurrent()
+        assertEquals(1, calls.count { it == OfferAction.OFFER })
+        vm.setForeground(false)
+    }
+
     @Test fun automaticSearchRunsOnlyConnectedAndInForeground() = runTest(dispatcher) {
         val vm = model(); runCurrent(); vm.setForeground(true); runCurrent()
         advanceTimeBy(5001); runCurrent(); assertTrue(calls.contains(OfferAction.OFFER))

@@ -1,5 +1,6 @@
 package com.example.chaskirider.di
 
+import kotlinx.coroutines.flow.flowOn
 import android.content.Context
 import com.example.chaskirider.data.location.DeviceLocationRepository
 import com.example.chaskirider.data.text.AndroidTextProvider
@@ -62,7 +63,19 @@ object AppContainer {
         LocalEarningsRepository(orderDatabase.orders())
     }
     val earningsRepository: EarningsRepository by lazy {
-        localEarningsRepository
+        object : EarningsRepository {
+            override fun observe(uid: String): kotlinx.coroutines.flow.Flow<com.example.chaskirider.domain.earnings.EarningsSnapshot> {
+                val demo = java.io.File(applicationContext.filesDir, "hu15-demo-$uid.json")
+                if (com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED || !com.example.chaskirider.BuildConfig.DEBUG || !demo.isFile) return localEarningsRepository.observe(uid)
+                return kotlinx.coroutines.flow.flow {
+                    val snapshot = demo.bufferedReader().use {
+                        com.google.gson.Gson().fromJson(it, com.example.chaskirider.domain.earnings.EarningsSnapshot::class.java)
+                    }
+                    emit(snapshot.copy(settlements = com.example.chaskirider.domain.earnings.EarningsCalendar.weekly(snapshot.records, emptyList()),
+                        warning = "Demostración · Actividad simulada"))
+                }.flowOn(kotlinx.coroutines.Dispatchers.IO)
+            }
+        }
     }
 
     // Repositorio de demostración (Datos simulados locales para test)
@@ -80,13 +93,14 @@ object AppContainer {
                     }
                 }
             },
+            hasOffer = { true },
             verifyPin = DeliveryPinRemote::verify,
             resolveAbsence = customerAbsenceService::resolve
         )
     }
 
     val offerRepository: OfferRepository by lazy {
-        demoOfferRepository
+        com.example.chaskirider.data.orders.RealOfferRepository()
     }
     val supportRepository: com.example.chaskirider.domain.support.SupportRepository by lazy {
         com.example.chaskirider.data.support.FirebaseSupportRepository()

@@ -48,13 +48,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
 @Composable
-fun AppNavigation(demoRequest: Long = 0, navController: NavHostController = rememberNavController(), authViewModel: AuthViewModel = viewModel { AuthViewModel(AppContainer.textProvider, AppContainer.authRepository, AppContainer.riderSession) }) {
+fun AppNavigation(foodOfferRequest: Long = 0, navController: NavHostController = rememberNavController(), authViewModel: AuthViewModel = viewModel { AuthViewModel(AppContainer.textProvider, AppContainer.authRepository, AppContainer.riderSession) }) {
 
     val state by authViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val homeViewModel: HomeViewModel = viewModel { HomeViewModel(AppContainer.riderProfileRepository,
+    val homeViewModel: HomeViewModel = viewModel {
+        val app = context.applicationContext
+        val demand = com.example.chaskirider.data.orders.DemoDemandForecast(app.assets)
+        HomeViewModel(AppContainer.riderProfileRepository,
         AppContainer.locationRepository, AppContainer.textProvider, AppContainer.offerRepository,
-        AppContainer.riderSession, com.example.chaskirider.data.orders.DemoDemandForecast(context.applicationContext.assets)::zones) }
+        AppContainer.riderSession, demand::zones,
+        pendingDemoZones = if (com.example.chaskirider.BuildConfig.DEBUG &&
+            java.io.File(app.filesDir, "demo-pending-zones.json").isFile) demand::pendingDemoZones else null) }
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
@@ -137,7 +142,14 @@ fun AppNavigation(demoRequest: Long = 0, navController: NavHostController = reme
         OrdersViewModel(AppContainer.demoOfferRepository, AppContainer.riderSession, automaticSearch = false,
             synchronization = AppContainer.orderSyncRepository)
     }
-    val ordersState by demoOrdersViewModel.uiState.collectAsStateWithLifecycle()
+    val foodOrdersViewModel: OrdersViewModel = viewModel(key = "food_orders") {
+        OrdersViewModel(AppContainer.offerRepository, AppContainer.riderSession, automaticSearch = false)
+    }
+    val demoState by demoOrdersViewModel.uiState.collectAsStateWithLifecycle()
+    val foodState by foodOrdersViewModel.uiState.collectAsStateWithLifecycle()
+    val demoInProgress = demoState.snapshot?.let { it.offer != null || (it.batch != null && !it.isCompleted) } == true
+    val foodInProgress = foodState.snapshot?.let { it.offer != null || (it.batch != null && !it.isCompleted) } == true
+    val ordersState = if (foodInProgress) foodState else demoState
     val trackingOrderId = ordersState.snapshot?.batch?.stops?.singleOrNull()?.orderId
     val shouldTrack = workArea && ordersState.snapshot?.pickedUp == true && ordersState.snapshot?.isCompleted != true
     androidx.lifecycle.compose.LifecycleStartEffect(user?.id, trackingOrderId, shouldTrack) {
@@ -181,34 +193,40 @@ fun AppNavigation(demoRequest: Long = 0, navController: NavHostController = reme
     val orderSnapshot = ordersState.snapshot
     val showDemand = offersActive && orderSnapshot != null && orderSnapshot.offer == null &&
         (orderSnapshot.batch == null || orderSnapshot.isCompleted)
-    val searchingForOffers = offersActive && ordersState.snapshot?.batch == null
-    androidx.lifecycle.compose.LifecycleStartEffect(demoOrdersViewModel, searchingForOffers, user?.id) {
+    androidx.lifecycle.compose.LifecycleStartEffect(demoOrdersViewModel, user?.id) {
         demoOrdersViewModel.setForeground(true)
-        if (searchingForOffers) com.example.chaskirider.data.orders.OrderSearchService.start(context)
-        else com.example.chaskirider.data.orders.OrderSearchService.stop(context)
         onStopOrDispose { demoOrdersViewModel.setForeground(false) }
     }
-    androidx.lifecycle.compose.LifecycleStartEffect(demoOrdersViewModel, "order_updates") {
-        val job = scope.launch { AppContainer.orderChanges.collect { demoOrdersViewModel.refresh() } }
+    val searchFood = com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED && offersActive &&
+        !demoInProgress && foodState.snapshot?.batch == null && route != Screen.DemoOrders.route
+    androidx.lifecycle.compose.LifecycleStartEffect(foodOrdersViewModel, searchFood, user?.id) {
+        foodOrdersViewModel.setForeground(true)
+        if (searchFood) com.example.chaskirider.data.orders.OrderSearchService.start(context)
+        else com.example.chaskirider.data.orders.OrderSearchService.stop(context)
+        onStopOrDispose { foodOrdersViewModel.setForeground(false) }
+    }
+    androidx.lifecycle.compose.LifecycleStartEffect(foodOrdersViewModel, "order_updates") {
+        val job = scope.launch { AppContainer.orderChanges.collect { foodOrdersViewModel.refresh() } }
         onStopOrDispose { job.cancel() }
     }
     LaunchedEffect(ordersState.snapshot?.offer?.id, ordersState.snapshot?.batch, route, workArea, offersActive) {
         val snapshot = ordersState.snapshot
         if (workArea && route == Screen.Home.route && ((snapshot?.offer != null && offersActive) || (snapshot?.batch != null && !snapshot.isCompleted))) {
-            navController.navigate(Screen.Orders.route) { launchSingleTop = true }
+            navController.navigate(if (foodInProgress) Screen.Orders.route else Screen.DemoOrders.route) { launchSingleTop = true }
         }
     }
-    LaunchedEffect(route, showDemand, orderSnapshot?.batch) {
-        if (route == Screen.Orders.route && showDemand && orderSnapshot?.batch == null) {
+    LaunchedEffect(route, foodState.snapshot?.batch, foodState.snapshot?.offer) {
+        val snapshot = foodState.snapshot
+        if (route == Screen.Orders.route && snapshot != null && snapshot.batch == null && snapshot.offer == null) {
             navController.navigate(Screen.Home.route) {
                 popUpTo(Screen.Orders.route) { inclusive = true }
                 launchSingleTop = true
             }
         }
     }
-    LaunchedEffect(demoRequest, offersActive) {
-        if (demoRequest > 0 && offersActive) {
-            navController.navigate(Screen.DemoOrders.route) { launchSingleTop = true }
+    LaunchedEffect(foodOfferRequest, offersActive) {
+        if (foodOfferRequest > 0 && offersActive && com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED) {
+            navController.navigate(Screen.Orders.route) { launchSingleTop = true }
         }
     }
     LaunchedEffect(workArea) { if (!workArea) drawerState.close() }
@@ -220,7 +238,8 @@ fun AppNavigation(demoRequest: Long = 0, navController: NavHostController = reme
                 busy = homeState.isUpdatingAvailability || state.isLoading || profileState.isLoading || documentsState.isLoading,
                 onNavigate = { target -> scope.launch {
                     drawerState.close()
-                    navController.navigate(target) { popUpTo(Screen.Home.route); launchSingleTop = true }
+                    val destination = if (target == Screen.DemoOrders.route && foodInProgress) Screen.Orders.route else target
+                    navController.navigate(destination) { popUpTo(Screen.Home.route); launchSingleTop = true }
                 } },
                 onLogout = { scope.launch { drawerState.close(); authViewModel.logout() } }
             )
@@ -315,9 +334,9 @@ fun AppNavigation(demoRequest: Long = 0, navController: NavHostController = reme
             composable(Screen.Orders.route) {
                 if (workArea)
                     OrdersRoute(
-                        viewModel = demoOrdersViewModel,
+                        viewModel = foodOrdersViewModel,
                         onMenu = { scope.launch { drawerState.open() } },
-                        isDemo = true,
+                        isDemo = false,
                         onSupport = ::openOrderSupport,
                         onOrderHelp = ::openOrderHelp,
                         onTicket = ::openSupportTicket

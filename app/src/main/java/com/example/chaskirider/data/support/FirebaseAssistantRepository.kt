@@ -13,7 +13,8 @@ class FirebaseAssistantRepository(private val support: SupportRepository,
     override fun ticket(uid: String, orderId: String) = support.observe(uid).map { rows -> rows.firstOrNull { it.id == "absence_$orderId" } }
     override suspend fun send(uid: String, orderId: String, messageId: String, body: String, human: Boolean): AssistantReply {
         check(FirebaseAuth.getInstance().currentUser?.uid == uid)
-        awaitSync(uid, orderId)
+        // Food orders are persisted by riderDispatch; demo orders synchronize from Room.
+        if (!orderId.matches(Regex("[a-f0-9]{64}"))) awaitSync(uid, orderId)
         val result = withTimeout(55_000) {
             FirebaseFunctions.getInstance("us-central1").getHttpsCallable("riderAssistant").call(mapOf(
                 "action" to if (human) "human" else "send", "orderId" to orderId, "messageId" to messageId, "body" to body)).await().data as Map<*, *>

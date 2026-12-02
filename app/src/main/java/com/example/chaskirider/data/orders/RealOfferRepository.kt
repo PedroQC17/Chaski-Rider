@@ -25,6 +25,14 @@ class RealOfferRepository : OfferRepository {
         .client(OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build())
         .addConverterFactory(GsonConverterFactory.create()).build().create(OfferApi::class.java)
 
+    override suspend fun deliverCollected(orderId: String, lat: Double, lng: Double, collection: FoodCollection): OfferSnapshot {
+        val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: throw OfferRequestException(401)
+        try {
+            return api.execute("Bearer $token", OfferRequest("deliver", orderId, UUID.randomUUID().toString(),
+                lat, lng, collection = collection)).toDomain()
+        } catch (e: HttpException) { throw OfferRequestException(e.code()) }
+    }
+
     override suspend fun execute(
         action: OfferAction,
         offerId: String?,
@@ -34,6 +42,10 @@ class RealOfferRepository : OfferRepository {
         deliveryNote: String?,
         deliveryPin: String?,
     ): OfferSnapshot {
+        if (!com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED) {
+            if (action == OfferAction.STATE) return OfferSnapshot(System.currentTimeMillis(), false, null, null, RoutePoint(0.0, 0.0))
+            throw OfferRequestException(503)
+        }
         val user = FirebaseAuth.getInstance().currentUser ?: throw OfferRequestException(401)
         val token = user.getIdToken(false).await().token ?: throw OfferRequestException(401)
 

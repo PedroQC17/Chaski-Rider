@@ -31,6 +31,7 @@ import java.io.File
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +93,16 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
         viewModel.refresh()
         viewModel.fetchCurrentLocation()
         onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+
+    val awaitingPickup = !isDemo && state.snapshot?.arrivedAt != null && state.snapshot?.pickedUp == false
+    LaunchedEffect(owner, awaitingPickup) {
+        if (awaitingPickup) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(8000)
+                viewModel.refresh()
+            }
+        }
     }
 
     LaunchedEffect(state.snapshot) {
@@ -174,7 +185,7 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
                 com.example.chaskirider.di.AppContainer.assistantRepository,
                 com.example.chaskirider.di.AppContainer.chatDraftStore,
                 com.example.chaskirider.di.AppContainer.riderSession,
-                finishOrder = { com.example.chaskirider.di.AppContainer.offerRepository.resolveCustomerAbsence(it) })
+                finishOrder = { viewModel.resolveCustomerAbsence(it) })
         }
         LaunchedEffect(contactStop.orderId) { assistant.bind(contactStop.orderId) }
         val assistantState by assistant.uiState.collectAsStateWithLifecycle()
@@ -198,7 +209,7 @@ private fun OrdersScreen(
     onArriveMerchant: () -> Unit,
     onReportNotReady: () -> Unit,
     onPickup: () -> Unit,
-    onDeliver: () -> Unit,
+    onDeliver: (com.example.chaskirider.domain.orders.FoodCollection?) -> Unit,
     onClearEvidencePhoto: () -> Unit,
     onTakeEvidencePhoto: () -> Unit,
     onUpdateDeliveryNote: (String) -> Unit,
@@ -339,7 +350,7 @@ private fun ExpandedOrderContent(
     onArriveMerchant: () -> Unit,
     onReportNotReady: () -> Unit,
     onPickup: () -> Unit,
-    onDeliver: () -> Unit,
+    onDeliver: (com.example.chaskirider.domain.orders.FoodCollection?) -> Unit,
     onClearEvidencePhoto: () -> Unit,
     onTakeEvidencePhoto: () -> Unit,
     onUpdateDeliveryNote: (String) -> Unit,
@@ -500,7 +511,7 @@ private fun OrderActionControls(
     onArriveMerchant: () -> Unit,
     onReportNotReady: () -> Unit,
     onPickup: () -> Unit,
-    onDeliver: () -> Unit,
+    onDeliver: (com.example.chaskirider.domain.orders.FoodCollection?) -> Unit,
     onClearEvidencePhoto: () -> Unit,
     onTakeEvidencePhoto: () -> Unit,
     onUpdateDeliveryNote: (String) -> Unit,
@@ -583,6 +594,27 @@ private fun OrderActionControls(
                     modifier = Modifier.fillMaxWidth())
             } else Text("")
 
+            val expected = snapshot?.expectedCollectionMinor
+            val id = quote.stops.singleOrNull()?.orderId
+            var method by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf("") }
+            var received by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf("") }
+            val amount = received.replace(',', '.').takeIf { it.matches(Regex("[0-9]{1,6}(\\.[0-9]{1,2})?")) }
+                ?.toBigDecimalOrNull()?.movePointRight(2)?.toInt()?.takeIf { it in 1..10_000_000 }
+            if (!isDemo && expected != null) {
+                Text("Cobrar al cliente: S/ " + java.math.BigDecimal.valueOf(expected.toLong(), 2).toPlainString(),
+                    fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("CASH" to "Efectivo", "YAPE" to "Yape", "PLIN" to "Plin").forEach { (key, label) ->
+                        FilterChip(selected = method == key, onClick = { method = key }, label = { Text(label) })
+                    }
+                }
+                OutlinedTextField(value = received, onValueChange = { received = it }, singleLine = true,
+                    label = { Text("Importe recibido (S/)") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth())
+                if (amount != null && amount != expected) Text("El importe difiere del esperado. Se registrará para revisión.")
+            }
+
             // nota opcional para verificacion de entrega
             OutlinedTextField(
                 value = state.deliveryNote ?: "",
@@ -594,8 +626,8 @@ private fun OrderActionControls(
             )
 
             Button(
-                onClick = onDeliver,
-                enabled = actionsEnabled && state.isNearCustomer && (snapshot?.paidByCustomer != true || (state.deliveryPin.length == 4 && state.sync.online)),
+                onClick = { onDeliver(if (!isDemo && amount != null) com.example.chaskirider.domain.orders.FoodCollection(method, amount) else null) },
+                enabled = actionsEnabled && state.isNearCustomer && (isDemo || (expected != null && method.isNotEmpty() && amount != null)) && (snapshot?.paidByCustomer != true || (state.deliveryPin.length == 4 && state.sync.online)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Confirmar entrega")
@@ -627,6 +659,14 @@ private fun OrderActionControls(
                     )
                 }
             } else {
+                if (!isDemo) {
+                    Text(when {
+                        snapshot.pickupLocked -> "Recojo bloqueado. Comunícate con soporte."
+                        snapshot.pickupVerified -> "Código verificado por el local"
+                        snapshot.pickupCode != null -> "Muestra este código al local: ${snapshot.pickupCode}"
+                        else -> "Esperando verificación del local"
+                    }, fontWeight = FontWeight.Bold)
+                }
                 val notReady = snapshot.isNotReadyReported
                 if (!notReady) {
                     OutlinedButton(
@@ -667,7 +707,7 @@ private fun OrderActionControls(
 
                 Button(
                     onClick = onPickup,
-                    enabled = actionsEnabled && state.isWithinGeofence,
+                    enabled = actionsEnabled && state.isWithinGeofence && (isDemo || snapshot.pickupVerified),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Confirmar recojo")
@@ -685,17 +725,14 @@ private fun OrderActionControls(
     } else {
         if (isDemo) {
             val canOffer = snapshot != null && state.isAvailable
-            Text(stringResource(if (!state.isAvailable) R.string.orders_connect_to_search else if (state.searched) R.string.orders_wait_nearby else R.string.orders_searching_nearby), style = MaterialTheme.typography.bodySmall)
-            if (canOffer) {
-                Button(
-                    onClick = onOffer,
-                    enabled = actionsEnabled,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.orders_generate))
-                }
-
+            if (!state.isAvailable || state.searched) {
+                Text(stringResource(if (state.isAvailable) R.string.orders_wait_nearby else R.string.orders_connect_to_search), style = MaterialTheme.typography.bodySmall)
             }
+            Button(
+                onClick = onOffer,
+                enabled = canOffer && actionsEnabled,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.orders_generate)) }
         } else {
             Text(
                 "Esperando ofertas de pedidos en tiempo real...",

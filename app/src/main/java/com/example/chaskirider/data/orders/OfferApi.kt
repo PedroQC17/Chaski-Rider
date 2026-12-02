@@ -6,7 +6,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 
 internal interface OfferApi {
-    @POST("riderOfferDemo")
+    @POST("riderDispatch")
     suspend fun execute(@Header("Authorization") token: String, @Body body: OfferRequest): SnapshotDto
 }
 internal data class OfferRequest(
@@ -19,6 +19,7 @@ internal data class OfferRequest(
     val evidencePhotoUrl: String? =null,
     val deliveryNote: String? = null,
     val deliveryPin: String? = null,
+    val collection: FoodCollection? = null,
 )
 internal data class PointDto(val latitude: Double, val longitude: Double) {
     fun toDomain() = RoutePoint(latitude, longitude)
@@ -54,9 +55,10 @@ internal data class SnapshotDto(val serverTime: Long, val pickedUp: Boolean,
     val waitingCompensationCents: Int? = null,
     val pickedUpAt: Long? = null,
     val deliveredAt: Long? = null,
-    val isDelivered: Boolean? = null) {
+    val isDelivered: Boolean? = null, val pickupCode: String? = null,
+    val pickupVerified: Boolean = false, val pickupLocked: Boolean = false, val expectedCollectionMinor: Int? = null) {
     fun toDomain() = OfferSnapshot(serverTime, pickedUp, batch?.toDomain(), offer?.toDomain(),
         merchant.toPoint(), merchant.name, merchant.zone, demandZones.orEmpty().map { it.toDomain() },
         arrivedAt, waitStartedAt, isNotReadyReported ?: false, waitingCompensationCents ?: 0,
-        pickedUpAt, deliveredAt, isDelivered ?: false)
+        pickedUpAt, deliveredAt, isDelivered ?: false, pickupCode = pickupCode, pickupVerified = pickupVerified, pickupLocked = pickupLocked, expectedCollectionMinor = expectedCollectionMinor)
 }

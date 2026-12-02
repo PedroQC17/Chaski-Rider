@@ -14,13 +14,13 @@ import com.example.chaskirider.ui.navigation.AppNavigation
 import com.example.chaskirider.ui.theme.ChaskiRiderTheme
 
 class MainActivity : ComponentActivity() {
-    private var demoRequest by mutableStateOf(0L)
+    private var foodOfferRequest by mutableStateOf(0L)
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(OfferNotifier.EXTRA_DEMO, false)) {
-            demoRequest++
-            intent.removeExtra(OfferNotifier.EXTRA_DEMO)
+        if (intent.getBooleanExtra(OfferNotifier.EXTRA_FOOD_OFFER, false)) {
+            foodOfferRequest++
+            intent.removeExtra(OfferNotifier.EXTRA_FOOD_OFFER)
         }
     }
 
@@ -28,14 +28,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.example.chaskirider.di.AppContainer.initialize(applicationContext)
         enableEdgeToEdge()
-        if (intent.getBooleanExtra(OfferNotifier.EXTRA_DEMO, false)) {
-            demoRequest++
-            intent.removeExtra(OfferNotifier.EXTRA_DEMO)
+        if (intent.getBooleanExtra(OfferNotifier.EXTRA_FOOD_OFFER, false)) {
+            foodOfferRequest++
+            intent.removeExtra(OfferNotifier.EXTRA_FOOD_OFFER)
         }
 
         setContent {
             ChaskiRiderTheme {
-                AppNavigation(demoRequest = demoRequest)
+                AppNavigation(foodOfferRequest = foodOfferRequest)
             }
         }
     }

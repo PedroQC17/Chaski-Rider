@@ -35,7 +35,6 @@ fun HomeRoute(viewModel: HomeViewModel, showDemand: Boolean, onOpenMenu: () -> U
         if (granted) {
             viewModel.locate()
             if (connectAfterPermission) viewModel.setAvailability(true)
-            else if (state.user?.isAvailable == true) com.example.chaskirider.data.orders.OrderSearchService.start(context)
         } else viewModel.reportError(context.getString(R.string.text_se_requiere_el_permiso_de_ubicacion_para))
         connectAfterPermission = false
     }
@@ -67,7 +66,6 @@ fun HomeRoute(viewModel: HomeViewModel, showDemand: Boolean, onOpenMenu: () -> U
         },
         onLocate = { if (state.hasLocationPermission) viewModel.locate() else requestLocation(false) },
         onDismissError = viewModel::clearError,
-        onRefreshZones = viewModel::refreshZones,
         onSelectZone = viewModel::selectZone,
         onClearZone = viewModel::clearZone)
 }

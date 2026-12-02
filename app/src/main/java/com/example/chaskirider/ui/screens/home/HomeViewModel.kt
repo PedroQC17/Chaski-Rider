@@ -24,7 +24,8 @@ class HomeViewModel(
     private val texts: TextProvider,
     private val offers: OfferRepository,
     private val session: RiderSession,
-    private val forecast: (Long) -> List<DemandZone> = { emptyList() }
+    private val forecast: (Long) -> List<DemandZone> = { emptyList() },
+    private val pendingDemoZones: ((Long) -> List<DemandZone>)? = null
 ) : ViewModel() {
     private val state = MutableStateFlow(HomeUiState())
     val uiState = state.asStateFlow()
@@ -50,10 +51,14 @@ class HomeViewModel(
     }
     suspend fun observeForecast() {
         while (true) {
-            val hour = System.currentTimeMillis() / 3_600_000L
+            val now = System.currentTimeMillis()
+            val hour = now / 3_600_000L
             val zones = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { forecast(hour) }
-            state.update { it.updateZones(forecast = zones) }
-            kotlinx.coroutines.delay(((hour + 1) * 3_600_000L - System.currentTimeMillis()).coerceAtLeast(1))
+            val demo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { pendingDemoZones?.invoke(now) }
+            state.update { it.updateZones(current = demo ?: it.currentZones, forecast = zones)
+                .copy(demoDemandEnabled = demo != null) }
+            val interval = if (demo == null) 3_600_000L else 300_000L
+            kotlinx.coroutines.delay(((now / interval + 1) * interval - System.currentTimeMillis()).coerceAtLeast(1))
         }
     }
     fun clearError() { state.update { it.copy(errorMessage = null, locationUnavailable = false) } }
@@ -78,7 +83,7 @@ class HomeViewModel(
     }
     // HU05: carga o recarga las zonas de demanda; el servidor marca la actualización.
     fun refreshZones() {
-        if (state.value.isRefreshingZones) return
+        if (pendingDemoZones != null || state.value.isRefreshingZones) return
         val owner = session.user.value?.id ?: return
         state.update { it.copy(isRefreshingZones = true) }
         zonesJob = viewModelScope.launch {

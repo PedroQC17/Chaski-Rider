@@ -25,7 +25,8 @@ class OrderSearchService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val engine = OrderSearchEngine(AppContainer.demoOfferRepository, AppContainer.riderSession, AppContainer.locationRepository)
+        if (!com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED) { stopSelf(); return START_NOT_STICKY }
+        val engine = OrderSearchEngine(AppContainer.offerRepository, AppContainer.riderSession, AppContainer.locationRepository)
         if (!engine.canSearch()) { stopSelf(); return START_NOT_STICKY }
         try {
             val manager = getSystemService(NotificationManager::class.java)
@@ -80,6 +81,7 @@ class OrderSearchService : Service() {
         private const val ID = 2008
         private const val CHANNEL = "chaski_availability"
         fun start(context: Context) {
+            if (!com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED) return
             val permission = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
             if (!permission) return

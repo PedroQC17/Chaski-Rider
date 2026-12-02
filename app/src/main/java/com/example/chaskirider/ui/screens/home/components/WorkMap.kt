@@ -44,13 +44,13 @@ fun WorkMap(state: HomeUiState, bottomInset: androidx.compose.ui.unit.Dp,
     val context = LocalContext.current
     val mapStyle = remember(context) { MapStyleOptions.loadRawResourceStyle(context, R.raw.map_grayscale) }
     val riderIcon = remember(loaded, context) { if (loaded) com.example.chaskirider.ui.components.riderMapMarker(context) else null }
-    LaunchedEffect(loaded, state.cameraRequest, state.location) {
+    LaunchedEffect(loaded, state.cameraRequest, state.location, state.demoDemandEnabled) {
         val point = state.location
         Log.d("WorkMap", "LaunchedEffect: loaded=$loaded, location=$point, cameraRequest=${state.cameraRequest}")
         if (loaded && point != null) {
             Log.d("WorkMap", "Animating camera to: ${point.latitude}, ${point.longitude}")
             camera.animate(
-                CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), 16f))
+                CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), if (state.demoDemandEnabled) 12f else 16f))
         }
     }
     GoogleMap(

@@ -24,7 +24,8 @@ data class OfferSnapshot(val serverTime: Long, val pickedUp: Boolean,
     val requiresPhoto: Boolean = false,
     val evidencePhotoUrl: String? = null,
     val deliveryNote: String? = null,
-    val completedUnsuccessfullyAt: Long? = null) {
+    val completedUnsuccessfullyAt: Long? = null,
+    val pickupCode: String? = null, val pickupVerified: Boolean = false, val pickupLocked: Boolean = false, val expectedCollectionMinor: Int? = null) {
     val isCompleted get() = isDelivered || completedUnsuccessfullyAt != null
 }
 enum class OfferAction { STATE, OFFER, ACCEPT, REJECT, ARRIVE_MERCHANT, REPORT_NOT_READY, PICKUP, DELIVER, RESET }
@@ -32,7 +33,10 @@ enum class OrderProblemReason { LOCAL_CLOSED, ORDER_UNAVAILABLE, VEHICLE_PROBLEM
 data class OrderProblem(val id: String, val orderId: String, val reason: OrderProblemReason,
     val detail: String, val createdAt: Long, val pickedUp: Boolean, val cancelled: Boolean,
     val orderStatus: OrderStatus? = null)
+data class FoodCollection(val method: String, val amountMinor: Int, val currency: String = "PEN")
 interface OfferRepository {
+    suspend fun deliverCollected(orderId: String, lat: Double, lng: Double, collection: FoodCollection): OfferSnapshot =
+        throw OfferRequestException(501)
     suspend fun resolveCustomerAbsence(orderId: String): OfferSnapshot = throw OfferRequestException(501)
     suspend fun reportProblem(reason: OrderProblemReason, detail: String, cancel: Boolean): OfferSnapshot =
         throw OfferRequestException(501)

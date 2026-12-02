@@ -22,7 +22,7 @@ class OfferNotifier(private val context: Context) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL,
             context.getString(R.string.orders_channel), NotificationManager.IMPORTANCE_HIGH))
-        val intent = Intent(context, MainActivity::class.java).putExtra(EXTRA_DEMO, true)
+        val intent = Intent(context, MainActivity::class.java).putExtra(EXTRA_FOOD_OFFER, true)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, NOTIFICATION_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -36,7 +36,7 @@ class OfferNotifier(private val context: Context) {
         shown = id
     }
     companion object {
-        const val EXTRA_DEMO = "open_demo_offer"
+        const val EXTRA_FOOD_OFFER = "open_food_offer"
         private const val CHANNEL = "chaski_demo_offers"
         private const val NOTIFICATION_ID = 2007
     }

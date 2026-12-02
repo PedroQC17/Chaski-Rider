@@ -14,6 +14,7 @@ data class HomeUiState(
     val errorMessage: String? = null,
     val locationUnavailable: Boolean = false,
     // HU05: zonas de demanda, última actualización y selección.
+    val demoDemandEnabled: Boolean = false,
     val demandZones: List<DemandZone> = emptyList(),
     val currentZones: List<DemandZone> = emptyList(),
     val forecastZones: List<DemandZone> = emptyList(),
