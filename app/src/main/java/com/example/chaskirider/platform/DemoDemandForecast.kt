@@ -58,8 +58,18 @@ class DemoDemandForecast(private val assets: AssetManager) {
         }
     }
 
+    private val hoursByWeeklySlot by lazy {
+        val hours = data.getJSONObject("hours")
+        hours.keys().asSequence().map(String::toLong).sorted()
+            .associateBy { Math.floorMod(it, 168L) }
+    }
+
     fun zones(hour: Long): List<DemandZone> {
-        val values = data.getJSONObject("hours").optJSONObject(hour.toString()) ?: return emptyList()
+        val hours = data.getJSONObject("hours")
+        val historicalHour = hoursByWeeklySlot[Math.floorMod(hour, 168L)]
+        val values = hours.optJSONObject(hour.toString())
+            ?: historicalHour?.let { hours.optJSONObject(it.toString()) }
+            ?: return emptyList()
         val centers = data.getJSONObject("centers")
         return values.keys().asSequence().mapNotNull { id ->
             val count = values.getDouble(id)

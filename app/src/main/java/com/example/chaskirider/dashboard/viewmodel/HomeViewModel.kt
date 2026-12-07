@@ -53,7 +53,7 @@ class HomeViewModel(
     suspend fun observeForecast() {
         while (true) {
             val now = System.currentTimeMillis()
-            val hour = now / 3_600_000L
+            val hour = now / 3_600_000L + 1
             val zones = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { forecast(hour) }
             } catch (error: kotlinx.coroutines.CancellationException) {

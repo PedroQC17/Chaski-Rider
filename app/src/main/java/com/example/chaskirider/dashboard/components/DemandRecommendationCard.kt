@@ -53,7 +53,7 @@ fun DemandRecommendationCard(recommendation: DemandRecommendation?) {
                 )
             }
             Text(
-                "Predicción basada en datos disponibles. No garantiza pedidos.",
+                "Predicción simulada para la próxima hora.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
