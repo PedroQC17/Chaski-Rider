@@ -74,7 +74,10 @@ class EarningsRemote(private val firestore: FirebaseFirestore = FirebaseFirestor
     fun connections(uid: String): Flow<Connections> {
         val profile = callbackFlow {
             val listener = firestore.document(FirebaseRoot.riderDoc(uid)).addSnapshotListener { doc, error ->
-                trySend(if (error != null) null else doc?.getLong("connectionStartedAt"))
+                val start = doc?.getLong("verifiedConnectionStartedAt")
+                val end = doc?.getLong("verifiedConnectionLastSeenAt")
+                trySend(if (error == null && doc?.getBoolean("isAvailable") == true &&
+                    start != null && end != null && end > start) ConnectionSession(start, end) else null)
             }
             awaitClose { listener.remove() }
         }
@@ -83,15 +86,15 @@ class EarningsRemote(private val firestore: FirebaseFirestore = FirebaseFirestor
                 val sessions = snapshot?.documents.orEmpty().mapNotNull { doc ->
                     val start = doc.getLong("startedAt")
                     val end = doc.getLong("endedAt")
-                    if (start != null && end != null && start > 0 && end >= start) ConnectionSession(start, end) else null
+                    if (doc.getBoolean("verified") == true && start != null && end != null && start > 0 && end >= start) ConnectionSession(start, end) else null
                 }
                 trySend(Connections(sessions, if (error != null) "No se pudo consultar el tiempo conectado."
-                    else "El tiempo conectado incluye únicamente las conexiones registradas desde esta actualización."))
+                    else "El tiempo conectado incluye las sesiones verificadas por el servidor."))
             }
             awaitClose { listener.remove() }
         }
         return combine(profile, history) { start, feed ->
-            feed.copy(sessions = feed.sessions + listOfNotNull(start?.let { ConnectionSession(it) }))
+            feed.copy(sessions = feed.sessions + listOfNotNull(start))
         }
     }
 }
