@@ -110,6 +110,7 @@ class OrdersViewModel(
         try { synchronization?.retry(owner) }
         catch (_: RuntimeException) { mutable.update { it.copy(error = R.string.orders_sync_retry_error) } }
     }
+    fun arriveAtCustomer() = execute(OfferAction.ARRIVE_CUSTOMER)
     fun arriveAtMerchant() = execute(OfferAction.ARRIVE_MERCHANT)
     fun reportNotReady() = execute(OfferAction.REPORT_NOT_READY)
     fun pickup() = execute(OfferAction.PICKUP)
@@ -302,7 +303,7 @@ class OrdersViewModel(
         request = viewModelScope.launch {
             try {
                 val requiresLocation = action in listOf(OfferAction.OFFER, OfferAction.ARRIVE_MERCHANT,
-                    OfferAction.REPORT_NOT_READY, OfferAction.PICKUP, OfferAction.DELIVER)
+                    OfferAction.ARRIVE_CUSTOMER, OfferAction.REPORT_NOT_READY, OfferAction.PICKUP, OfferAction.DELIVER)
                 val point = if (requiresLocation) locations.currentLocation().getOrNull() else mutable.value.riderLocation
                 if (requestUid != uid || !canWork()) return@launch
                 if (requiresLocation && point == null) {
@@ -318,7 +319,7 @@ class OrdersViewModel(
                     repository.deliverCollected(orderId, point.latitude, point.longitude, collection)
                 } else repository.execute(
                     action = action,
-                    offerId = offerId,
+                    offerId = if (action == OfferAction.ARRIVE_CUSTOMER) mutable.value.snapshot?.batch?.stops?.singleOrNull()?.orderId else offerId,
                     lat = point?.latitude,
                     lng = point?.longitude,
                     evidenceUrl = evidenceUrl,
@@ -338,7 +339,7 @@ class OrdersViewModel(
                     429 -> R.string.orders_pin_wait
                     401, 403 -> R.string.orders_access_error
                     409 -> R.string.orders_conflict
-                    412 -> if (action == OfferAction.DELIVER) R.string.orders_near_delivery else R.string.orders_near_pickup
+                    412 -> if (action in listOf(OfferAction.DELIVER, OfferAction.ARRIVE_CUSTOMER)) R.string.orders_near_delivery else R.string.orders_near_pickup
                     422 -> R.string.orders_location_required
                     else -> R.string.orders_simulation_error
                 }) }

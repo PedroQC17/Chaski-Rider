@@ -1,5 +1,6 @@
 package com.example.chaskirider.feature.rider.ui.screens
 
+import androidx.compose.ui.platform.LocalUriHandler
 import com.example.chaskirider.ui.components.AppHeader
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.ui.res.stringResource
@@ -115,6 +116,8 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         AccountStatusCard(user = user)
+        val uriHandler = LocalUriHandler.current
+        val privacyUrl = stringResource(R.string.privacy_url)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -144,6 +147,11 @@ fun ProfileScreen(
                 icon = { Icon(Icons.Default.Info, null, tint = TextMuted, modifier = Modifier.size(22.dp)) },
                 label = stringResource(R.string.text_ayuda_y_soporte),
                 onClick = onSupportClick
+            )
+            ProfileMenuRow(
+                icon = { Icon(Icons.Default.Info, null) },
+                label = stringResource(R.string.text_politica_de_privacidad),
+                onClick = { uriHandler.openUri(privacyUrl) }
             )
             HorizontalDivider(color = BorderLight)
             ProfileMenuRow(

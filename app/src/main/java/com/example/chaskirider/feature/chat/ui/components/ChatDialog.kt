@@ -240,7 +240,7 @@ fun ChatDialogContent(
                 }
             }
 
-            val currentChannelEnabled = if (state.activeChannel == ChatChannel.MERCHANT) {
+            val currentChannelEnabled = state.channelNotice == null && if (state.activeChannel == ChatChannel.MERCHANT) {
                 state.isMerchantChannelEnabled
             } else {
                 state.isCustomerChannelEnabled
@@ -256,7 +256,7 @@ fun ChatDialogContent(
                     border = BorderStroke(1.dp, BorderLight)
                 ) {
                     Text(
-                        text = if (state.activeChannel == ChatChannel.MERCHANT)
+                        text = state.channelNotice ?: if (state.activeChannel == ChatChannel.MERCHANT)
                             "El chat con el establecimiento finalizó al recoger el pedido."
                         else "El chat con el cliente finalizó al entregar el pedido.",
                         style = MaterialTheme.typography.bodyMedium,

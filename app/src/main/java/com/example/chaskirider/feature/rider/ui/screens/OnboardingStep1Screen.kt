@@ -1,4 +1,5 @@
 package com.example.chaskirider.feature.rider.ui.screens
+import androidx.compose.ui.platform.LocalUriHandler
 import com.example.chaskirider.feature.rider.ui.components.RiderOnboardingDraftNotice
 
 import com.example.chaskirider.feature.rider.ui.viewmodel.DraftStatus
@@ -63,6 +64,9 @@ fun OnboardingStep1Screen(
                     colors = CheckboxDefaults.colors(checkedColor = Orange))
                 Text(stringResource(R.string.registration_terms), style = MaterialTheme.typography.bodySmall)
             }
+            val uriHandler = LocalUriHandler.current
+            val privacyUrl = stringResource(R.string.privacy_url)
+            TextButton(onClick = { uriHandler.openUri(privacyUrl) }) { Text(stringResource(R.string.text_politica_de_privacidad)) }
             state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = onContinue, enabled = state.controlsEnabled && state.draftStatus != DraftStatus.ERROR,
                 modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp),

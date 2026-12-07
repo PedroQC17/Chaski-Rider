@@ -1,0 +1,116 @@
+{
+  "project_info": {
+    "project_number": "634578215837",
+    "project_id": "chaski-rider",
+    "storage_bucket": "chaski-rider.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:634578215837:android:8d03c5f934dcb13ea38574",
+        "android_client_info": {
+          "package_name": "com.example.chaskirider"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "634578215837-2sjusogbflelu35me8b06it8r0qi1pel.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "beb631b332a077bae82c424ba36499f18c686de1"
+          }
+        },
+        {
+          "client_id": "634578215837-c8l8rv20m6sjbl5nn2n6jthc5h7hd6pc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "6b21c1e25b489ca695a41a6ed4acbce971f55126"
+          }
+        },
+        {
+          "client_id": "634578215837-em24vihldjlldfo5c88ml2je39a5rrcb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "bf60072b7a333f1fdab0a3bbe610690a3f2c9493"
+          }
+        },
+        {
+          "client_id": "634578215837-j4nvo2qutdsefo8tephllngv15past5f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "ed1be89851d71e3afc7114b9669d26654f284b4c"
+          }
+        },
+        {
+          "client_id": "634578215837-pt42k4no3g6b9sgn1ltdgaf801u6mq52.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "24f2e8503aabc4fa13013c2227d5dbf1fceb2efb"
+          }
+        },
+        {
+          "client_id": "634578215837-vig788qocm0j25nlebm7v8gj1iviv4c6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chaskirider",
+            "certificate_hash": "bbd13eaf971cd4ec100445cb01fcc85e9289b920"
+          }
+        },
+        {
+          "client_id": "634578215837-qht3h6db0v5bjp1tjmdse59780vtjupn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGKhH87wZCXlScHhn8DGqbXUdfMHTDQFg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "634578215837-qht3h6db0v5bjp1tjmdse59780vtjupn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:634578215837:android:58e662addb14da6ba38574",
+        "android_client_info": {
+          "package_name": "pe.chaski.rider"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "634578215837-qht3h6db0v5bjp1tjmdse59780vtjupn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGKhH87wZCXlScHhn8DGqbXUdfMHTDQFg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "634578215837-qht3h6db0v5bjp1tjmdse59780vtjupn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

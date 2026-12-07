@@ -106,6 +106,7 @@ class OrderRepositoryImpl(
                 }
                 snapshot.copy(isDelivered = true, deliveredAt = now, evidencePhotoUrl = null, deliveryNote = deliveryNote)
             }
+            OfferAction.ARRIVE_CUSTOMER -> snapshot
             OfferAction.RESET -> {
                 if (snapshot.batch != null && !snapshot.isCompleted) throw OfferRequestException(409)
                 empty(now)

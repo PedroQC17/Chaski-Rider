@@ -39,6 +39,7 @@ internal fun OrdersScreen(
     onMenu: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit,
+    onArriveCustomer: () -> Unit,
     onArriveMerchant: () -> Unit,
     onReportNotReady: () -> Unit,
     onPickup: () -> Unit,
@@ -68,7 +69,7 @@ internal fun OrdersScreen(
                 .statusBarsPadding().padding(top = 16.dp, end = 16.dp)) { Text("Ayuda") }
         }
 
-        if (snapshot?.batch != null) {
+        if (snapshot?.batch != null && !snapshot.isCompleted) {
             ChatFloatingActionButton(
                 onClick = { chatViewModel.openChat() }
             )
@@ -94,7 +95,7 @@ internal fun OrdersScreen(
                 actions = OrderActions(
                     onAccept = onAccept,
                     onReject = onReject,
-                    onArriveMerchant = onArriveMerchant,
+                    onArriveCustomer = onArriveCustomer, onArriveMerchant = onArriveMerchant,
                     onReportNotReady = onReportNotReady,
                     onPickup = onPickup,
                     isDemo = isDemo, onOffer = onOffer, onDeliver = onDeliver,

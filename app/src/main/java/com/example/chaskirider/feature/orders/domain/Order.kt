@@ -40,10 +40,10 @@ data class OfferSnapshot(val serverTime: Long, val pickedUp: Boolean,
     val evidencePhotoUrl: String? = null,
     val deliveryNote: String? = null,
     val completedUnsuccessfullyAt: Long? = null,
-    val pickupCode: String? = null, val pickupVerified: Boolean = false, val pickupLocked: Boolean = false, val expectedCollectionMinor: Int? = null) {
+    val pickupCode: String? = null, val pickupVerified: Boolean = false, val pickupLocked: Boolean = false, val expectedCollectionMinor: Int? = null, val customerArrived: Boolean = false, val recipientName: String? = null) {
     val isCompleted get() = isDelivered || completedUnsuccessfullyAt != null
 }
-enum class OfferAction { STATE, OFFER, ACCEPT, REJECT, ARRIVE_MERCHANT, REPORT_NOT_READY, PICKUP, DELIVER, RESET }
+enum class OfferAction { STATE, OFFER, ACCEPT, REJECT, ARRIVE_MERCHANT, ARRIVE_CUSTOMER, REPORT_NOT_READY, PICKUP, DELIVER, RESET }
 enum class OrderProblemReason { LOCAL_CLOSED, ORDER_UNAVAILABLE, VEHICLE_PROBLEM, CUSTOMER_UNREACHABLE, ADDRESS_PROBLEM, OTHER }
 data class OrderProblem(val id: String, val orderId: String, val reason: OrderProblemReason,
     val detail: String, val createdAt: Long, val pickedUp: Boolean, val cancelled: Boolean,

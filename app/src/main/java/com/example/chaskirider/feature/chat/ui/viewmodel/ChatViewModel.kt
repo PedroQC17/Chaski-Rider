@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.*
 import java.util.UUID
 
 class ChatViewModel(private val repository: OrderChatRepository, private val drafts: ChatDraftStore,
-    private val session: RiderSession) : ViewModel() {
+    private val session: RiderSession, private val customerTextLimit: Int = 2000) : ViewModel() {
     private val mutable = MutableStateFlow(ChatUiState())
     val uiState = mutable.asStateFlow()
     private var uid = session.user.value?.id
@@ -36,11 +36,11 @@ class ChatViewModel(private val repository: OrderChatRepository, private val dra
 
     private fun newId() = UUID.randomUUID().toString()
     private fun key(): String? = uid?.let { user -> orderId?.let { "$user/$it/${mutable.value.activeChannel.name}" } }
-    private fun canSend(): Boolean = key() != null && if (mutable.value.activeChannel == ChatChannel.MERCHANT)
+    private fun canSend(): Boolean = mutable.value.channelNotice == null && key() != null && if (mutable.value.activeChannel == ChatChannel.MERCHANT)
         mutable.value.isMerchantChannelEnabled else mutable.value.isCustomerChannelEnabled
 
     fun syncOrderState(snapshot: OfferSnapshot?) {
-        val id = snapshot?.batch?.stops?.singleOrNull()?.orderId
+        val id = snapshot?.takeUnless { it.isCompleted }?.batch?.stops?.singleOrNull()?.orderId
         if (id != orderId) {
             reader?.cancel(); sender?.cancel(); loadedKey = null
             orderId = id; draft = ChatDraft(newId()); mutable.value = ChatUiState()
@@ -61,7 +61,7 @@ class ChatViewModel(private val repository: OrderChatRepository, private val dra
     }
     fun selectChannel(channel: ChatChannel) {
         if (mutable.value.busy || channel == mutable.value.activeChannel) return
-        mutable.update { it.copy(activeChannel = channel, inputText = "", messages = emptyList(), error = null) }
+        mutable.update { it.copy(activeChannel = channel, channelNotice = null, inputText = "", messages = emptyList(), error = null) }
         loadChannel()
     }
     fun retry() { if (!mutable.value.busy) loadChannel() }
@@ -83,7 +83,7 @@ class ChatViewModel(private val repository: OrderChatRepository, private val dra
                 mutable.update { it.copy(inputText = restored.body) }
                 repository.observe(owner, order, channel).collect { conversation ->
                     if (target == key()) mutable.update { it.copy(messages = conversation.messages,
-                        fromCache = conversation.fromCache, loading = false) }
+                        fromCache = conversation.fromCache, loading = false, channelNotice = conversation.notice) }
                 }
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) {
@@ -106,7 +106,7 @@ class ChatViewModel(private val repository: OrderChatRepository, private val dra
     fun updateInputText(text: String) {
         if (!canSend() || mutable.value.busy || mutable.value.loading) return
         val target = key() ?: return
-        draft = draft.copy(body = text.take(2000))
+        draft = draft.copy(body = text.take(if (mutable.value.activeChannel == ChatChannel.CUSTOMER) customerTextLimit else 2000))
         mutable.update { it.copy(inputText = draft.body, error = null) }
         saveDraft(target, draft)
     }

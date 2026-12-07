@@ -59,6 +59,29 @@ class OrderTrackingService : Service() {
         }
         auth.removeAuthStateListener(authListener)
         auth.addAuthStateListener(authListener)
+        if (intent.getBooleanExtra("food", false)) {
+            val source = TrackingLocationSource(this)
+            val remote = com.example.chaskirider.feature.orders.data.remote.RealOfferRepository()
+            job = scope.launch {
+                var pause = 15_000L
+                while (isActive && auth.currentUser?.uid == owner) {
+                    val status = try {
+                        source.current()?.let { remote.track(owner, orderId, it) }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: SecurityException) { stopSelf(); return@launch }
+                    catch (e: Exception) { 503 }
+                    if (status in listOf(401, 403, 404, 409)) { stopSelf(); return@launch }
+                    updateNotification(when (status) {
+                        200 -> "Compartiendo ubicación durante la entrega"
+                        null, 422 -> "Esperando una nueva posición GPS"
+                        else -> "Reintentando seguimiento"
+                    })
+                    pause = if (status == 503) (pause * 2).coerceAtMost(60_000L) else 15_000L
+                    delay(pause)
+                }
+            }
+            return START_NOT_STICKY
+        }
         val db = database ?: openChaskiDatabase(this).also { database = it }
         val source = TrackingLocationSource(this)
         val remote = FirebaseOrderTracking(owner, orderId)
@@ -120,12 +143,12 @@ class OrderTrackingService : Service() {
     companion object {
         private const val ID = 2009
         private const val CHANNEL = "chaski_delivery_tracking"
-        fun start(context: Context, uid: String, orderId: String) {
+        fun start(context: Context, uid: String, orderId: String, food: Boolean = false) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
             try {
                 ContextCompat.startForegroundService(context, Intent(context, OrderTrackingService::class.java)
-                    .putExtra("uid", uid).putExtra("orderId", orderId))
+                    .putExtra("food", food).putExtra("uid", uid).putExtra("orderId", orderId))
             } catch (error: RuntimeException) { Log.w("OrderTracking", "Abre la app para reanudar el seguimiento", error) }
         }
         fun stop(context: Context) { context.stopService(Intent(context, OrderTrackingService::class.java)) }

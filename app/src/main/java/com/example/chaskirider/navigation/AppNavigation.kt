@@ -164,7 +164,7 @@ fun AppNavigation(foodOfferRequest: Long = 0, navController: NavHostController =
     val trackingUserId = user?.id
     androidx.lifecycle.compose.LifecycleStartEffect(trackingUserId, trackingOrderId, shouldTrack) {
         if (shouldTrack && trackingOrderId != null && trackingUserId != null)
-            com.example.chaskirider.platform.OrderTrackingService.start(context, trackingUserId, trackingOrderId)
+            com.example.chaskirider.platform.OrderTrackingService.start(context, trackingUserId, trackingOrderId, foodInProgress)
         else com.example.chaskirider.platform.OrderTrackingService.stop(context)
         onStopOrDispose { }
     }

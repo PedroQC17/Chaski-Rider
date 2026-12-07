@@ -25,6 +25,13 @@ class RealOfferRepository : OfferRepository {
         .client(OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build())
         .addConverterFactory(GsonConverterFactory.create()).build().create(OfferApi::class.java)
 
+    suspend fun track(uid: String, orderId: String, position: com.example.chaskirider.core.platform.location.TrackingPosition): Int {
+        val user = FirebaseAuth.getInstance().currentUser?.takeIf { it.uid == uid } ?: return 401
+        val token = user.getIdToken(false).await().token ?: return 401
+        return api.track("Bearer $token", OfferRequest("tracking", orderId, UUID.randomUUID().toString(),
+            position.latitude, position.longitude, recordedAt = position.recordedAt, accuracyMeters = position.accuracyMeters)).code()
+    }
+
     override suspend fun deliverCollected(orderId: String, lat: Double, lng: Double, collection: FoodCollection): OfferSnapshot {
         val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: throw OfferRequestException(401)
         try {

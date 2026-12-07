@@ -31,6 +31,7 @@ import java.util.Locale
 data class OrderActions(
     val onAccept: () -> Unit,
     val onReject: () -> Unit,
+    val onArriveCustomer: () -> Unit,
     val onArriveMerchant: () -> Unit,
     val onReportNotReady: () -> Unit,
     val onPickup: () -> Unit,
@@ -115,6 +116,15 @@ internal fun OrderActionControls(
                 stringResource(if (distCustomer == null) R.string.orders_checking_location else R.string.orders_near_delivery),
                 style = MaterialTheme.typography.bodySmall)
 
+            if (!isDemo) {
+                snapshot?.recipientName?.takeIf { it.isNotBlank() }?.let { Text("Entregar a $it") }
+                quote.stops.singleOrNull()?.zone?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (snapshot?.customerArrived != true) {
+                    Button(onClick = actions.onArriveCustomer, enabled = actionsEnabled && state.isNearCustomer,
+                        modifier = Modifier.fillMaxWidth()) { Text("Llegué al cliente") }
+                    return
+                }
+            }
             if (snapshot?.paidByCustomer == true) {
                 Text("Pedido pagado · Solicita al cliente su PIN de 4 dígitos")
                 if (!state.sync.online) Text(stringResource(R.string.orders_pin_connection), style = MaterialTheme.typography.bodySmall)

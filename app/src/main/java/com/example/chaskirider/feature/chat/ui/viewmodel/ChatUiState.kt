@@ -14,6 +14,7 @@ data class ChatUiState(
     val isCustomerChannelEnabled: Boolean = false,
     val loading: Boolean = false,
     val busy: Boolean = false,
+    val channelNotice: String? = null,
     val fromCache: Boolean = false,
     val error: String? = null
 )

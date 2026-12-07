@@ -50,9 +50,9 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
     onOrderHelp: (OrderProblemReason) -> Unit = { onSupport() },
     onTicket: (String) -> Unit = { onSupport() },
     chatViewModel: ChatViewModel = viewModel {
-        ChatViewModel(AppContainer.orderChatRepository,
+        ChatViewModel(if (isDemo) AppContainer.orderChatRepository else com.example.chaskirider.feature.chat.data.FoodChatRepository(AppContainer.orderChatRepository),
             AppContainer.chatDraftStore,
-            AppContainer.riderSession)
+            AppContainer.riderSession, customerTextLimit = if (isDemo) 2000 else 500)
     }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +95,10 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
+    androidx.lifecycle.compose.LifecycleStartEffect(chatViewModel) {
+        onStopOrDispose { chatViewModel.closeChat() }
+    }
+
     val awaitingPickup = !isDemo && state.snapshot?.arrivedAt != null && state.snapshot?.pickedUp == false
     LaunchedEffect(owner, awaitingPickup) {
         if (awaitingPickup) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -117,6 +121,7 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
         isDemo = isDemo, onOffer = viewModel::createOffer,
         onAccept = viewModel::accept,
         onReject = viewModel::reject,
+        onArriveCustomer = viewModel::arriveAtCustomer,
         onArriveMerchant = viewModel::arriveAtMerchant,
         onReportNotReady = viewModel::reportNotReady,
         onPickup = viewModel::pickup,
@@ -184,7 +189,7 @@ fun OrdersRoute(viewModel: OrdersViewModel, onMenu: () -> Unit, isDemo: Boolean 
                 AppContainer.assistantRepository,
                 AppContainer.chatDraftStore,
                 AppContainer.riderSession,
-                finishOrder = { AppContainer.offerRepository.resolveCustomerAbsence(it) })
+                finishOrder = { viewModel.resolveCustomerAbsence(it) })
         }
         LaunchedEffect(contactStop.orderId) { assistant.bind(contactStop.orderId) }
         val assistantState by assistant.uiState.collectAsStateWithLifecycle()

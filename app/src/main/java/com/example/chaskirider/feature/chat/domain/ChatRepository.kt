@@ -2,7 +2,7 @@ package com.example.chaskirider.feature.chat.domain
 
 import kotlinx.coroutines.flow.Flow
 
-data class ChatConversation(val messages: List<ChatMessage>, val fromCache: Boolean = false)
+data class ChatConversation(val messages: List<ChatMessage>, val fromCache: Boolean = false, val notice: String? = null)
 data class ChatDraft(val id: String, val body: String = "")
 
 interface OrderChatRepository {

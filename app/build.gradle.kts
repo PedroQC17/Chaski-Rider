@@ -29,7 +29,7 @@ android {
     defaultConfig {
         applicationId = "com.example.chaskirider"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -72,6 +72,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.applicationId.set("pe.chaski.rider")
 }
 
 dependencies {
