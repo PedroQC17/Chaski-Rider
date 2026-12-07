@@ -17,8 +17,9 @@ class OrderSearchEngine(
     suspend fun poll(search: Boolean): OfferSnapshot? {
         if (!canSearch()) return null
         val uid = session.user.value?.id
-        val snapshot = repository.execute(OfferAction.STATE)
+        var snapshot = repository.execute(OfferAction.STATE)
         if (session.user.value?.id != uid || !canSearch()) return null
+        if (search && snapshot.isCompleted) snapshot = repository.execute(OfferAction.RESET)
         if (!search || snapshot.offer != null || snapshot.batch != null) return snapshot
         val point = locations.currentLocation().getOrNull() ?: return snapshot
         if (session.user.value?.id != uid || !canSearch()) return null

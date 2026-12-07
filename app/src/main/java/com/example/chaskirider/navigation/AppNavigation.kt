@@ -205,7 +205,9 @@ fun AppNavigation(foodOfferRequest: Long = 0, navController: NavHostController =
         onStopOrDispose { demoOrdersViewModel.setForeground(false) }
     }
     val searchFood = com.example.chaskirider.BuildConfig.FOOD_DISPATCH_ENABLED && offersActive &&
-        !demoInProgress && foodState.snapshot?.batch == null && route != Screen.DemoOrders.route
+        !demoInProgress && (foodState.snapshot?.batch == null ||
+            (foodState.snapshot?.isCompleted == true && route == Screen.Home.route)) &&
+        route != Screen.DemoOrders.route
     androidx.lifecycle.compose.LifecycleStartEffect(foodOrdersViewModel, searchFood, user?.id) {
         foodOrdersViewModel.setForeground(true)
         if (searchFood) com.example.chaskirider.platform.OrderSearchService.start(context)
